@@ -6,11 +6,11 @@ description: >-
   picotool's vendor reset interface (PICO_ENABLE_USB_RESET_VIA_VENDOR_INTERFACE)
   for `picotool load -f`, or a separate CDC 1200-baud path
   (PICO_ENABLE_USB_RESET_VIA_BAUD_RATE) via stty/serial — not the same thing.
-  Use when the user works in pico_src (e.g. pico_src/first), or says things
-  like "書き込んで", "焼いて", "flash", "upload", "ビルドして", "build",
-  "ビルドして再接続して", "再接続して" for a Pico CMake project — not
-  PlatformIO / M5Stack (use pio-workflow for those). "再接続" uses blueutil,
-  which works on macOS only.
+  Use when the user works in pico_src (default unnamed target:
+  pico_src/usb_dac_2), or says things like "書き込んで", "焼いて", "flash",
+  "upload", "ビルドして", "build", "ビルドして再接続して", "再接続して" for a
+  Pico CMake project — not PlatformIO / M5Stack (use pio-workflow for those).
+  "再接続" uses blueutil, which works on macOS only.
 ---
 
 # Pico Workflow
@@ -39,7 +39,9 @@ export PICO_SDK_PATH="$HOME/.pico-sdk/sdk/2.3.1"
 | `platformio.ini` / M5Stack / ESP32 | `pio-workflow` |
 | `pico_src/<app>/CMakeLists.txt` + Pico SDK | this skill |
 
-If both could apply, pick from the focused file / cwd. Ask only when still ambiguous.
+If both could apply, pick from the focused file / cwd. Bare build/flash with
+no focused PlatformIO path defaults to this skill (`pico_src/usb_dac_2`). Ask
+only when still ambiguous after that.
 
 ## Resolving Context
 
@@ -51,7 +53,10 @@ Nearest ancestor of the focused file / cwd that:
 - is under `pico_src/`, and
 - is a **first-party app** (has its own `pico_sdk_import.cmake`, or is clearly the app the user named).
 
-Default when unclear: `pico_src/first`.
+Default when unclear (bare「ビルドして」「書き込んで」「ビルドして書き込んで」
+or English build/flash with no app named): **`pico_src/usb_dac_2`**.
+Use `pico_src/first` only when the user names it or is clearly working in
+that tree.
 
 Do **not** treat vendored trees as the app root unless the user names them:
 
@@ -216,7 +221,18 @@ On success, report the UF2 path, flash OK, CDC back, device name and address, `-
 
 ## Examples
 
-**"pico_src/first を書き込んで"** (UF2 already built)
+**"ビルドして" / "書き込んで"** (no app named → `pico_src/usb_dac_2`)
+
+```bash
+# working_directory: pico_src/usb_dac_2
+. ./exports.sh
+export PICO_SDK_PATH="$HOME/.pico-sdk/sdk/2.3.1"
+export PATH="$HOME/.pico-sdk/picotool/2.3.0/picotool:$PATH"
+# Build + CDC 1200-baud BOOTSEL then picotool load -x (vendor IF off):
+./rebuild_flash.sh
+```
+
+**"pico_src/first を書き込んで"** (UF2 already built; user named `first`)
 
 ```bash
 . ./exports.sh
@@ -225,7 +241,7 @@ export PATH="$HOME/.pico-sdk/picotool/2.3.0/picotool:$PATH"
 picotool load -f build/a2dp_sink_demo.uf2
 ```
 
-**"SAMPLER でビルドして焼いて"**
+**"SAMPLER でビルドして焼いて"** (`pico_src/first` + `PARTY_PICO_MODE`)
 
 ```bash
 . ./exports.sh
@@ -236,7 +252,8 @@ cmake --build build --target a2dp_sink_demo
 picotool load -f build/a2dp_sink_demo.uf2
 ```
 
-**"ビルドして再接続して"** (macOS only; flash must succeed first)
+**"ビルドして再接続して"** (macOS only; flash must succeed first; only when the
+resolved app is Bluetooth/`first`-style — not the unnamed `usb_dac_2` default)
 
 ```bash
 . ./exports.sh

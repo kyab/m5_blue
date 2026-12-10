@@ -78,6 +78,7 @@ Triggers that should cause the agent to consult Going-Zero on GitHub:
 
 - Use PlatformIO (`pio`) for building, uploading, and monitoring. See `.agents/skills/pio-workflow/SKILL.md`.
 - For Pico / Pico 2 W apps under `pico_src/` (CMake + Ninja + `picotool`, including 1200-baud USB BOOTSEL reset), see `.agents/skills/pico-workflow/SKILL.md`.
+- When the user asks to build or flash (「ビルドして」「書き込んで」「ビルドして書き込んで」, or English build/flash) **without naming an app or PlatformIO env**, default to **`pico_src/usb_dac_2`** via pico-workflow. Use another `pico_src/` app or a PlatformIO env only when the user names it or is clearly working in that tree.
 - After C/C++ edits, confirm with a **host syntax-only** compile (`clang++ -std=c++17 -fsyntax-only`), not `pio run`. Full firmware build only when the user asks to build/flash, when Arduino/ESP-IDF APIs or `platformio.ini` change, or before a PR/flash. Do not run `pio check` unless asked.
 
 ## Cursor Cloud Agent (environment setup)
@@ -100,7 +101,8 @@ There is no separate product named "Cursor web env setup agent" in the docs; env
 
 - **First environment install is slow**: `setup-pico.sh` clones the Pico SDK (recursive) and builds picotool once into the snapshot. Later agent boots from a successful environment build skip `install`.
 - **No USB flash in Cloud VMs**: `picotool load` needs a physical Pico. Validate with a successful CMake build that produces `build/<target>.uf2`.
-- **Build commands** (see `.agents/skills/pico-workflow/SKILL.md`):
+- **Default build target** (unnamed build/flash): `pico_src/usb_dac_2` via pico-workflow (see Build / Flash above). Cloud smoke-check still uses `pico_src/first` as configured in environment setup.
+- **Build commands** for the `pico_src/first` smoke check (see `.agents/skills/pico-workflow/SKILL.md`):
   - `cd pico_src/first && . ./exports.sh`
   - `cmake -S . -B build -GNinja -DPICO_BOARD=pico2_w -DPICO_EXTRAS_PATH="$PWD/pico-extras"`
   - `cmake --build build --target a2dp_sink_demo`
