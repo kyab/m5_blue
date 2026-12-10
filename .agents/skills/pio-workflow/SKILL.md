@@ -47,7 +47,13 @@ Full `pio run -e ${ENV}` only when the user asks to build/flash, when Arduino/ES
 
 ## Resolving Context
 
-Before running any command, resolve two things:
+If the user says bare「ビルドして」「書き込んで」「ビルドして書き込んで」or English
+build/flash **without** PlatformIO / M5Stack / env context, follow
+`AGENTS.md` / pico-workflow and use **`pico_src/usb_dac_2`** — do not ask
+which PlatformIO env. Only resolve a PIO env when the user is clearly in
+PlatformIO / M5Stack work (focused `platformio.ini` / `src/`, named env, etc.).
+
+Before running any `pio` command, resolve two things:
 
 ### 1. Project root
 
