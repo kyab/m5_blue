@@ -58,6 +58,7 @@ DJFilter g_dj_filter;
 std::atomic<float> g_dj_filter_target_value{0.0f};
 // X in the upper half, Y in the lower half, so that core0 never reads a mixed pair.
 std::atomic<uint32_t> g_joystick_xy{0};
+std::atomic<bool> g_joystick_on_rim{false};
 
 uint32_t g_core1_stack[1024];
 
@@ -305,6 +306,7 @@ void audio_engine_poll_joystick(uint32_t now_ms) {
 
     const float tilt = joystick2_tilt(s_x, s_y);
     s_on_rim = s_on_rim ? (tilt >= kRimExitTilt) : (tilt >= kRimEnterTilt);
+    g_joystick_on_rim.store(s_on_rim, std::memory_order_relaxed);
 
     const int16_t x_offset = map_rim_to_x_offset(s_on_rim, joystick2_angle_deg(s_x, s_y));
     if (x_offset <= kJoystick2XChangeThreshold && x_offset >= -kJoystick2XChangeThreshold) {
@@ -321,6 +323,7 @@ AudioEngineJoystickState audio_engine_joystick_state() {
     const int16_t x = static_cast<int16_t>(xy >> 16);
     const int16_t y = static_cast<int16_t>(xy & 0xFFFF);
     return AudioEngineJoystickState{g_joystick2.ok(), x, y, joystick2_angle_deg(x, y), joystick2_tilt(x, y),
+                                    g_joystick_on_rim.load(std::memory_order_relaxed),
                                     g_dj_filter_target_value.load(std::memory_order_relaxed)};
 }
 
