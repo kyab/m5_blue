@@ -1,6 +1,6 @@
 # usb_dac_2
 
-Pico 2 W firmware that shows up on the host as a USB audio output (UAC1, 48 kHz / 16-bit stereo, headphones terminal), a USB MIDI output, a Consumer Control HID (play/pause, next track, and volume), and a CDC serial port. Audio is played through a Pimoroni Pico Audio Pack (I2S), mixed with a sine synth that runs independently of USB. Host USB audio can also be processed with the same DJ Filter and Freezer used by `pico_src/first` DJ mode.
+Pico 2 W firmware that shows up on the host as a USB audio output (UAC1, 48 kHz / 16-bit stereo, headphones terminal), a USB MIDI output, a Consumer Control HID (play/pause, next track, and volume), and a CDC serial port. Audio is played through a Pimoroni Pico Audio Pack (I2S), mixed with a sine synth that runs independently of USB. Host USB audio can also be processed with the DJ Filter from `pico_src/first` DJ mode, controlled by the rim of Joystick2.
 
 ## Hardware
 
@@ -14,19 +14,25 @@ Pico 2 W firmware that shows up on the host as a USB audio output (UAC1, 48 kHz 
 
 ## Behavior
 
-- **USB Audio**: the host stream goes Freezer → DJ Filter, then mixes with the Dual Button synth. Host volume and mute apply to the whole output (USB audio + synth). Range is -50 dB to 0 dB in 1 dB steps.
-- **Joystick2** (same mapping as `pico_src/first` DJ mode): X = DJ Filter, Y = Freezer grain (1000–5000 samples), Z = Freezer gate. Core1 polls it every 8 ms at 100 kHz with a 1.5 ms I2C timeout. Core0 only runs USB and the Dual Button; a blocking read on that core was stalling the USB audio drain. Core0 sets up I2C and does not probe. On a cold USB insert the stick does not ACK during the first few hundred milliseconds (probes before that returned NACK). Core1 probes at 500 ms, then every 200 ms until it reads the firmware version. Until that succeeds, the filter stays at bypass and Freezer stays off.
+- **USB Audio**: the host stream goes Freezer (currently always off) → DJ Filter, then mixes with the Dual Button synth. Host volume and mute apply to the whole output (USB audio + synth). Range is -50 dB to 0 dB in 1 dB steps.
+- **Joystick2**: the unit is mounted with the cable to the right. After the axis swap, -x is left and +y is up. The DJ Filter works only while the stick is on the upper half of the rim.
+  - Tilt is `sqrt(x² + y²) / 4096`, clamped to 1.0 (the raw value reaches about 1.3 on the diagonals). The stick is on the rim from 0.96 (about 80% of the mechanical travel) and leaves it below 0.91.
+  - Angle 0° is left, 90° up, 180° right. 0° is the strongest low-pass, 90° is bypass, 180° is the strongest high-pass. Up to 10° below the horizontal still counts as 0° or 180°. The rest of the lower half is bypass.
+  - The angle is mapped onto the former X range (-4096..4096), so the filter curve and the change threshold (200, about 4.4°) are the same as before. About 4.4° on each side of straight up is bypass.
+  - A click (Z) is detected but does nothing. Freezer will get its control elsewhere.
+  - A failed axis read keeps the previous values. If the unit is disconnected while on the rim, the filter stays applied.
+  - Core1 polls it every 8 ms at 100 kHz with a 1.5 ms I2C timeout. Core0 only runs USB and the Dual Button; a blocking read on that core was stalling the USB audio drain. Core0 sets up I2C and does not probe. On a cold USB insert the stick does not ACK during the first few hundred milliseconds (probes before that returned NACK). Core1 probes at 500 ms, then every 200 ms until it reads the firmware version. Until that succeeds, the filter stays at bypass.
 - **USB MIDI** (device to host only): the GP6/GP7 buttons send C4 (note 60) note on / off on channel 1, velocity 100.
 - **USB HID** (Consumer Control): one report, four button bits. GP13 down/up is Play/Pause (`0x00CD`), GP12 down/up is Scan Next Track (`0x00B5`), GP15 down/up is Volume Up (`0x00E9`), GP14 down/up is Volume Down (`0x00EA`). Volume usages are host volume, the same as a headphone remote. They do not change the UAC feature-unit volume. These buttons do not send MIDI notes and do not trigger the synth.
 - **Synth**: the blue button triggers the `Synth` at C4 while it is held. It plays whether or not the host is streaming.
-- **CDC**: `printf` output once per second (FIFO level, overflow / underrun counters, core1 loop rate). Opening the port at 1200 baud reboots into BOOTSEL.
+- **CDC**: `printf` output once per second (FIFO level, overflow / underrun counters, core1 loop rate). Once Joystick2 answers, every 200 ms also `js2 x=... y=... angle=... tilt=... filter=...`; `filter=` is printed only while the stick is on the upper half of the rim, so straight up prints `filter=0.00`. Opening the port at 1200 baud reboots into BOOTSEL.
 
 ## Layout
 
 ```
 src/main.cpp          core0 loop: tud_task, USB audio hand-off, MIDI RX drain, 2 ms Dual Button poll, status print
 src/usb_audio.cpp     UAC1 callbacks, volume/mute, TinyUSB FIFO -> hand-off ring
-src/audio_engine.cpp  core1: I2S, 8 ms Joystick2 poll, Freezer + DJ Filter on USB, synth, mix, master gain
+src/audio_engine.cpp  core1: I2S, 8 ms Joystick2 poll, rim → DJ Filter, Freezer + DJ Filter on USB, synth, mix, master gain
 src/usb_midi.cpp      GP6/GP7 poll + note on/off; MIDI RX drain
 src/usb_media.cpp     GP12–GP15 poll + Consumer Control HID report
 src/spsc_ring.h       lock-free ring between core0 and core1
@@ -34,7 +40,7 @@ src/Synth.hpp         copied from ../first with kSampleRateHz = 48000
 src/DJFilter.hpp      copied from ../first with _fs = 48000
 src/Freezer.hpp       copied from ../first (grain 1000–5000 samples)
 src/RingBuffer.hpp    copied from ../first
-src/joystick2.hpp     copied from ../first (I2C0 GP4/GP5)
+src/joystick2.hpp     copied from ../first (I2C0 GP4/GP5), axes swapped for the cable-right mount
 lib/tinyusb           TinyUSB 0.21.0 (git submodule)
 ```
 
@@ -112,6 +118,6 @@ The scan flags 5 ms silence more than 20 dB below the median, sample steps above
 4. Hold the blue button with the host idle: C4 (about 261.6 Hz) sounds, and keeps sounding across host play / stop.
 5. A MIDI monitor shows C4 note on / off from both buttons.
 6. `core1 loops/s` stays at about 1000.
-7. With Joystick2 connected, host playback responds to X (filter), Y (grain), and Z (Freezer gate); Dual Button blue still triggers C4 with or without USB audio.
+7. With Joystick2 connected, moving the stick along the upper rim sweeps from low-pass (left) through bypass (up) to high-pass (right). With the stick released or on the lower half the filter is bypassed, and a click does nothing. Dual Button blue still triggers C4 with or without USB audio.
 8. GP13 press starts or pauses host playback; GP12 press skips to the next track. Releasing the button sends key up. Neither button sends a MIDI note or triggers the synth.
 9. GP15 raises the host volume while held; GP14 lowers it. Releasing the button sends key up. Neither button moves the Pico DAC feature-unit volume, sends a MIDI note, or triggers the synth.

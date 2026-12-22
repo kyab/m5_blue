@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
 
 #include "DJFilter.hpp"
 #include "Freezer.hpp"
@@ -22,13 +23,15 @@ constexpr int kSynthSemitoneC4 = 12;
 constexpr float kUsbFadeStep = 1.0f / static_cast<float>(kAudioFramesPerBuffer);
 constexpr float kMasterGainSmoothing = 0.002f;
 
-// Match pico_src/first DJ mode joystick mapping and debounce.
 constexpr int16_t kJoystick2AxisOffsetFullScale = 4096;
+// The rim angle is converted to an X-axis equivalent; the threshold applies to that value.
 constexpr int16_t kJoystick2XChangeThreshold = 200;
-constexpr int16_t kAxisGlitchAbsPrev = 500;
-constexpr uint8_t kAxisZeroConfirm = 1;  // ~8 ms at 8 ms polling (was 4 counts at 2 ms)
-constexpr uint8_t kZReleaseConfirm = 3;   // ~24 ms at 8 ms polling (was 12 counts at 2 ms)
-constexpr uint8_t kButtonReadFailureRelease = 3;
+// Full mechanical travel is about 1.2 in unclamped tilt, so 0.96 is about 80% of it. Straight left / up / right
+// reads at most 4095 / 4096, so the enter value must stay below that. The gap to exit prevents chatter.
+constexpr float kRimEnterTilt = 0.96f;
+constexpr float kRimExitTilt = 0.91f;
+// Slack below the horizontal so that jitter around full left / full right keeps the filter on.
+constexpr float kRimLowerSlackDeg = 10.0f;
 constexpr float kDjFilterBypassDeadzone = 0.03f;
 constexpr int16_t kJoystick2XDeadbandPos = 30;
 constexpr int16_t kJoystick2XDeadbandNeg = -30;
@@ -53,6 +56,9 @@ RingBufferInterleaved* g_ring = nullptr;
 Freezer g_freezer(nullptr);
 DJFilter g_dj_filter;
 std::atomic<float> g_dj_filter_target_value{0.0f};
+// X in the upper half, Y in the lower half, so that core0 never reads a mixed pair.
+std::atomic<uint32_t> g_joystick_xy{0};
+std::atomic<bool> g_joystick_filter_zone{false};
 
 uint32_t g_core1_stack[1024];
 
@@ -82,26 +88,41 @@ float map_joystick2_x_offset_to_filter_v(int16_t x_offset) {
     return 0.0f;
 }
 
-uint32_t map_joystick2_y_offset_to_freezer_grain(int16_t y_offset) {
-    int32_t y = y_offset;
-    if (y < -kJoystick2AxisOffsetFullScale) {
-        y = -kJoystick2AxisOffsetFullScale;
-    } else if (y > kJoystick2AxisOffsetFullScale) {
-        y = kJoystick2AxisOffsetFullScale;
-    }
-
-    const int32_t inputSpan = static_cast<int32_t>(kJoystick2AxisOffsetFullScale) * 2;
-    const int32_t outputSpan = static_cast<int32_t>(Freezer::kMaxGrainSamples - Freezer::kMinGrainSamples);
-    const int32_t offset = kJoystick2AxisOffsetFullScale - y;
-    return Freezer::kMinGrainSamples + static_cast<uint32_t>((offset * outputSpan + inputSpan / 2) / inputSpan);
-}
-
 float apply_dj_filter_target_value(float v) {
     if (v > 1.0f) v = 1.0f;
     if (v < -1.0f) v = -1.0f;
     if (fabsf(v) < kDjFilterBypassDeadzone) v = 0.0f;
     g_dj_filter_target_value.store(v, std::memory_order_relaxed);
     return v;
+}
+
+// 0 = left, 90 = up, 180 = right, 270 = down.
+float joystick2_angle_deg(int16_t x, int16_t y) {
+    float deg = atan2f(static_cast<float>(y), static_cast<float>(-static_cast<int32_t>(x))) * (180.0f / static_cast<float>(M_PI));
+    if (deg < 0.0f) deg += 360.0f;
+    return deg;
+}
+
+// Each axis clips at full scale before the stick reaches the rim, but a diagonal does not (measured up to 1.29).
+// Clamping keeps the rim at 1.0 in every direction without changing the deflection needed for the thresholds.
+float joystick2_tilt(int16_t x, int16_t y) {
+    const float tilt = hypotf(static_cast<float>(x), static_cast<float>(y)) / static_cast<float>(kJoystick2AxisOffsetFullScale);
+    return std::min(tilt, 1.0f);
+}
+
+// Maps the upper half of the rim (0..180 deg) onto the X range of the filter. Returns false in the lower half.
+bool map_rim_angle_to_x_offset(float angle_deg, int16_t* x_offset) {
+    if (angle_deg > 180.0f) {
+        if (angle_deg >= 360.0f - kRimLowerSlackDeg) {
+            angle_deg = 0.0f;
+        } else if (angle_deg <= 180.0f + kRimLowerSlackDeg) {
+            angle_deg = 180.0f;
+        } else {
+            return false;
+        }
+    }
+    *x_offset = static_cast<int16_t>(lroundf((angle_deg / 90.0f - 1.0f) * static_cast<float>(kJoystick2AxisOffsetFullScale)));
+    return true;
 }
 
 audio_buffer_pool_t* setup_i2s() {
@@ -246,7 +267,6 @@ void audio_engine_init() {
     g_joystick2.init();
     if (!g_joystick2.ok()) {
         g_dj_filter_target_value.store(0.0f, std::memory_order_relaxed);
-        g_freezer.setActive(false);
     }
 }
 
@@ -263,93 +283,49 @@ void audio_engine_poll_joystick(uint32_t now_ms) {
         }
     }
 
-    static uint8_t s_button = 1;  // 1 = released
-    static uint8_t s_button_read_failures = 0;
-    static bool s_z_latched = false;
-    static uint8_t s_z_release_count = 0;
-    static int16_t s_x_held = 0;
-    static uint8_t s_x_zero_confirm = 0;
-    static int16_t s_y_held = 0;
-    static uint8_t s_y_zero_confirm = 0;
+    if (!g_joystick2.ok()) return;
 
-    int16_t x_raw = 0;
-    int16_t y_raw = 0;
-    const bool joystick_ok = g_joystick2.ok();
+    static bool s_pressed = false;
+    static int16_t s_x = 0;
+    static int16_t s_y = 0;
+    static bool s_on_rim = false;
+    static int16_t s_filter_x = 0;
 
-    if (joystick_ok) {
-        uint8_t button_raw = s_button;
-
-        const bool button_read_ok = g_joystick2.readButton(&button_raw);
-        const bool axes_read_ok = g_joystick2.readAxesOffset(&x_raw, &y_raw);
-
-        if (button_read_ok) {
-            s_button = button_raw;
-            s_button_read_failures = 0;
-        } else {
-            if (s_button_read_failures < 255) s_button_read_failures++;
-            if (s_button_read_failures >= kButtonReadFailureRelease) {
-                s_button = 1;
-                s_z_latched = false;
-                s_z_release_count = 0;
-            }
+    uint8_t button_raw = 1;
+    if (g_joystick2.readButton(&button_raw)) {
+        const bool pressed = (button_raw == 0);
+        if (pressed && !s_pressed) {
+            // Click detected. Intentionally no action: Freezer will get its control elsewhere.
         }
-        const bool z_raw = (s_button == 0);
-        if (z_raw) {
-            s_z_release_count = 0;
-            s_z_latched = true;
-        } else if (s_z_latched) {
-            if (s_z_release_count < 255) s_z_release_count++;
-            if (s_z_release_count >= kZReleaseConfirm) {
-                s_z_latched = false;
-                s_z_release_count = 0;
-            }
-        } else {
-            s_z_release_count = 0;
-        }
-
-        if (axes_read_ok) {
-            const bool x_sudden_zero = x_raw == 0 && (s_x_held > kAxisGlitchAbsPrev || s_x_held < -kAxisGlitchAbsPrev);
-            if (x_sudden_zero) {
-                if (s_x_zero_confirm < 255) s_x_zero_confirm++;
-                if (s_x_zero_confirm >= kAxisZeroConfirm) {
-                    s_x_held = 0;
-                    s_x_zero_confirm = 0;
-                }
-            } else if (x_raw <= kJoystick2XChangeThreshold && x_raw >= -kJoystick2XChangeThreshold) {
-                s_x_held = 0;
-                s_x_zero_confirm = 0;
-            } else {
-                const int32_t x_delta = static_cast<int32_t>(x_raw) - static_cast<int32_t>(s_x_held);
-                const int32_t x_delta_abs = x_delta < 0 ? -x_delta : x_delta;
-                if (x_delta_abs >= kJoystick2XChangeThreshold) {
-                    s_x_held = x_raw;
-                }
-                s_x_zero_confirm = 0;
-            }
-
-            const bool y_sudden_zero = y_raw == 0 && (s_y_held > kAxisGlitchAbsPrev || s_y_held < -kAxisGlitchAbsPrev);
-            if (y_sudden_zero) {
-                if (s_y_zero_confirm < 255) s_y_zero_confirm++;
-                if (s_y_zero_confirm >= kAxisZeroConfirm) {
-                    s_y_held = 0;
-                    s_y_zero_confirm = 0;
-                }
-            } else {
-                s_y_held = y_raw;
-                s_y_zero_confirm = 0;
-            }
-        }
+        s_pressed = pressed;
     }
 
-    const int16_t x_used = s_x_held;
-    const int16_t y_used = s_y_held;
+    // A failed read leaves s_x / s_y at their previous values.
+    g_joystick2.readAxesOffset(&s_x, &s_y);
+    g_joystick_xy.store((static_cast<uint32_t>(static_cast<uint16_t>(s_x)) << 16) | static_cast<uint16_t>(s_y), std::memory_order_relaxed);
 
-    const uint32_t grainSamples = map_joystick2_y_offset_to_freezer_grain(y_used);
-    float v = map_joystick2_x_offset_to_filter_v(x_used);
-    v = apply_dj_filter_target_value(v);
+    const float tilt = joystick2_tilt(s_x, s_y);
+    s_on_rim = s_on_rim ? (tilt >= kRimExitTilt) : (tilt >= kRimEnterTilt);
 
-    g_freezer.setGrainSize(grainSamples);
-    g_freezer.setActive(joystick_ok && s_z_latched);
+    int16_t x_offset = 0;
+    const bool in_filter_zone = s_on_rim && map_rim_angle_to_x_offset(joystick2_angle_deg(s_x, s_y), &x_offset);
+    g_joystick_filter_zone.store(in_filter_zone, std::memory_order_relaxed);
+    if (x_offset <= kJoystick2XChangeThreshold && x_offset >= -kJoystick2XChangeThreshold) {
+        s_filter_x = 0;
+    } else if (std::abs(x_offset - s_filter_x) >= kJoystick2XChangeThreshold) {
+        s_filter_x = x_offset;
+    }
+
+    apply_dj_filter_target_value(map_joystick2_x_offset_to_filter_v(s_filter_x));
+}
+
+AudioEngineJoystickState audio_engine_joystick_state() {
+    const uint32_t xy = g_joystick_xy.load(std::memory_order_relaxed);
+    const int16_t x = static_cast<int16_t>(xy >> 16);
+    const int16_t y = static_cast<int16_t>(xy & 0xFFFF);
+    return AudioEngineJoystickState{g_joystick2.ok(), x, y, joystick2_angle_deg(x, y), joystick2_tilt(x, y),
+                                    g_joystick_filter_zone.load(std::memory_order_relaxed),
+                                    g_dj_filter_target_value.load(std::memory_order_relaxed)};
 }
 
 void audio_engine_set_synth_gate(bool pressed) {

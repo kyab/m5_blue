@@ -1,5 +1,18 @@
 ## Joystick2の扱い
 
+### usb_dac_2 (pico_src/usb_dac_2)
+
+Orientation:
+ - cable side = right, non-cable side = left
+ - left = x negative value, right = x positive value.
+ - down = y negative value, up = y positive value.
+
+Effect:
+ - DJ filter only on the upper half of the rim: left = low pass, up = off, right = high pass.
+ - Click is detected but unused. Freezer control will be implemented elsewhere.
+
+The sections below apply to the other firmware (M5Stack Core2 and pico_src/first).
+
 ### Orientation: 
  - non-cable side = up, cable side = down
  - up = y positive value.
