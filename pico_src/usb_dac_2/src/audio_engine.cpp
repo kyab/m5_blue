@@ -58,7 +58,7 @@ DJFilter g_dj_filter;
 std::atomic<float> g_dj_filter_target_value{0.0f};
 // X in the upper half, Y in the lower half, so that core0 never reads a mixed pair.
 std::atomic<uint32_t> g_joystick_xy{0};
-std::atomic<bool> g_joystick_on_rim{false};
+std::atomic<bool> g_joystick_filter_zone{false};
 
 uint32_t g_core1_stack[1024];
 
@@ -110,19 +110,19 @@ float joystick2_tilt(int16_t x, int16_t y) {
     return std::min(tilt, 1.0f);
 }
 
-// Maps the upper half of the rim (0..180 deg) onto the X range of the filter. Returns 0 elsewhere.
-int16_t map_rim_to_x_offset(bool on_rim, float angle_deg) {
-    if (!on_rim) return 0;
+// Maps the upper half of the rim (0..180 deg) onto the X range of the filter. Returns false in the lower half.
+bool map_rim_angle_to_x_offset(float angle_deg, int16_t* x_offset) {
     if (angle_deg > 180.0f) {
         if (angle_deg >= 360.0f - kRimLowerSlackDeg) {
             angle_deg = 0.0f;
         } else if (angle_deg <= 180.0f + kRimLowerSlackDeg) {
             angle_deg = 180.0f;
         } else {
-            return 0;
+            return false;
         }
     }
-    return static_cast<int16_t>(lroundf((angle_deg / 90.0f - 1.0f) * static_cast<float>(kJoystick2AxisOffsetFullScale)));
+    *x_offset = static_cast<int16_t>(lroundf((angle_deg / 90.0f - 1.0f) * static_cast<float>(kJoystick2AxisOffsetFullScale)));
+    return true;
 }
 
 audio_buffer_pool_t* setup_i2s() {
@@ -306,9 +306,10 @@ void audio_engine_poll_joystick(uint32_t now_ms) {
 
     const float tilt = joystick2_tilt(s_x, s_y);
     s_on_rim = s_on_rim ? (tilt >= kRimExitTilt) : (tilt >= kRimEnterTilt);
-    g_joystick_on_rim.store(s_on_rim, std::memory_order_relaxed);
 
-    const int16_t x_offset = map_rim_to_x_offset(s_on_rim, joystick2_angle_deg(s_x, s_y));
+    int16_t x_offset = 0;
+    const bool in_filter_zone = s_on_rim && map_rim_angle_to_x_offset(joystick2_angle_deg(s_x, s_y), &x_offset);
+    g_joystick_filter_zone.store(in_filter_zone, std::memory_order_relaxed);
     if (x_offset <= kJoystick2XChangeThreshold && x_offset >= -kJoystick2XChangeThreshold) {
         s_filter_x = 0;
     } else if (std::abs(x_offset - s_filter_x) >= kJoystick2XChangeThreshold) {
@@ -323,7 +324,7 @@ AudioEngineJoystickState audio_engine_joystick_state() {
     const int16_t x = static_cast<int16_t>(xy >> 16);
     const int16_t y = static_cast<int16_t>(xy & 0xFFFF);
     return AudioEngineJoystickState{g_joystick2.ok(), x, y, joystick2_angle_deg(x, y), joystick2_tilt(x, y),
-                                    g_joystick_on_rim.load(std::memory_order_relaxed),
+                                    g_joystick_filter_zone.load(std::memory_order_relaxed),
                                     g_dj_filter_target_value.load(std::memory_order_relaxed)};
 }
 

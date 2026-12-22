@@ -12,12 +12,12 @@ struct AudioEngineStats {
 
 struct AudioEngineJoystickState {
     bool connected;
-    int16_t x;       // + = right
-    int16_t y;       // + = up
-    float angle_deg; // 0 = left, 90 = up, 180 = right, 270 = down
-    float tilt;      // 0..1, 1.0 = full scale of one axis
-    bool on_rim;     // tilted far enough, in any direction
-    float filter;    // DJ Filter value in [-1, 1], 0 = bypass
+    int16_t x;           // + = right
+    int16_t y;           // + = up
+    float angle_deg;     // 0 = left, 90 = up, 180 = right, 270 = down
+    float tilt;          // 0..1, 1.0 = full scale of one axis
+    bool in_filter_zone; // on the upper half of the rim; filter can still be 0 near straight up
+    float filter;        // DJ Filter value in [-1, 1], 0 = bypass
 };
 
 // Init Joystick2 / Freezer / DJ Filter on core0 before launching core1.
