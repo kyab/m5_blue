@@ -74,11 +74,12 @@ class Joystick2 {
             if (!readBytes(kOffsetAdc12Reg, data, sizeof(data))) {
                 continue;
             }
-            int16_t x = (int16_t)(data[0] | ((uint16_t)data[1] << 8));
-            int16_t y = (int16_t)(data[2] | ((uint16_t)data[3] << 8));
+            const int16_t raw_x = (int16_t)(data[0] | ((uint16_t)data[1] << 8));
+            const int16_t raw_y = (int16_t)(data[2] | ((uint16_t)data[3] << 8));
 
-            // Match m5_blue orientation: negative Y is cable side / LED down.
-            y = (int16_t)(-y);
+            // Mounted with the cable to the right, so the unit's axes are swapped: +x = right, +y = up.
+            const int16_t x = raw_y;
+            const int16_t y = raw_x;
 
             // 12-bit offsets are about ±4096; reject wild values from bad transfers.
             if (x >= -4500 && x <= 4500 && y >= -4500 && y <= 4500) {

@@ -11,6 +11,7 @@ namespace {
 
 constexpr uint32_t kStatusIntervalMs = 1000;
 constexpr uint32_t kButtonPollMs = 2;
+constexpr uint32_t kJoystickPrintMs = 200;
 
 void print_status() {
     static uint32_t last_loops = 0;
@@ -23,6 +24,14 @@ void print_status() {
            static_cast<unsigned long>(usb.underruns), static_cast<unsigned long>(engine.loops - last_loops),
            static_cast<unsigned long>(engine.usb_short_frames));
     last_loops = engine.loops;
+}
+
+void print_joystick() {
+    const AudioEngineJoystickState js = audio_engine_joystick_state();
+    if (!js.connected) return;
+    printf("js2 x=%d y=%d angle=%.1f tilt=%.2f", js.x, js.y, js.angle_deg, js.tilt);
+    if (js.filter != 0.0f) printf(" filter=%.2f", js.filter);
+    printf("\n");
 }
 
 }  // namespace
@@ -42,6 +51,7 @@ int main() {
 
     uint32_t last_status_ms = to_ms_since_boot(get_absolute_time());
     uint32_t last_button_ms = last_status_ms;
+    uint32_t last_joystick_print_ms = last_status_ms;
     for (;;) {
         tud_task();
         usb_audio_task();
@@ -56,6 +66,10 @@ int main() {
         if (now_ms - last_status_ms >= kStatusIntervalMs) {
             last_status_ms = now_ms;
             if (tud_cdc_connected()) print_status();
+        }
+        if (now_ms - last_joystick_print_ms >= kJoystickPrintMs) {
+            last_joystick_print_ms = now_ms;
+            if (tud_cdc_connected()) print_joystick();
         }
     }
 }
