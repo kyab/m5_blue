@@ -15,7 +15,7 @@ struct AudioEngineJoystickState {
     int16_t x;       // + = right
     int16_t y;       // + = up
     float angle_deg; // 0 = left, 90 = up, 180 = right, 270 = down
-    float tilt;      // 1.0 = full scale of one axis
+    float tilt;      // 0..1, 1.0 = full scale of one axis
     float filter;    // DJ Filter value in [-1, 1], 0 = bypass
 };
 

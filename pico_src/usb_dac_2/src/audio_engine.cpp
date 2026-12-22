@@ -101,8 +101,11 @@ float joystick2_angle_deg(int16_t x, int16_t y) {
     return deg;
 }
 
+// Each axis clips at full scale before the stick reaches the rim, but a diagonal does not (measured up to 1.29).
+// Clamping keeps the rim at 1.0 in every direction without changing the deflection needed for the thresholds.
 float joystick2_tilt(int16_t x, int16_t y) {
-    return hypotf(static_cast<float>(x), static_cast<float>(y)) / static_cast<float>(kJoystick2AxisOffsetFullScale);
+    const float tilt = hypotf(static_cast<float>(x), static_cast<float>(y)) / static_cast<float>(kJoystick2AxisOffsetFullScale);
+    return std::min(tilt, 1.0f);
 }
 
 // Maps the upper half of the rim (0..180 deg) onto the X range of the filter. Returns 0 elsewhere.
