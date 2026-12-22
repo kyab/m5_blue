@@ -26,9 +26,10 @@ constexpr float kMasterGainSmoothing = 0.002f;
 constexpr int16_t kJoystick2AxisOffsetFullScale = 4096;
 // The rim angle is converted to an X-axis equivalent; the threshold applies to that value.
 constexpr int16_t kJoystick2XChangeThreshold = 200;
-// Tilt is relative to the full scale of one axis. The gap between enter and exit prevents chatter.
-constexpr float kRimEnterTilt = 0.75f;
-constexpr float kRimExitTilt = 0.70f;
+// Full mechanical travel is about 1.2 in unclamped tilt, so 0.96 is about 80% of it. Straight left / up / right
+// reads at most 4095 / 4096, so the enter value must stay below that. The gap to exit prevents chatter.
+constexpr float kRimEnterTilt = 0.96f;
+constexpr float kRimExitTilt = 0.91f;
 // Slack below the horizontal so that jitter around full left / full right keeps the filter on.
 constexpr float kRimLowerSlackDeg = 10.0f;
 constexpr float kDjFilterBypassDeadzone = 0.03f;

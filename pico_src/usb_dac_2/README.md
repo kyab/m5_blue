@@ -16,7 +16,7 @@ Pico 2 W firmware that shows up on the host as a USB audio output (UAC1, 48 kHz 
 
 - **USB Audio**: the host stream goes Freezer (currently always off) → DJ Filter, then mixes with the Dual Button synth. Host volume and mute apply to the whole output (USB audio + synth). Range is -50 dB to 0 dB in 1 dB steps.
 - **Joystick2**: the unit is mounted with the cable to the right. After the axis swap, -x is left and +y is up. The DJ Filter works only while the stick is on the upper half of the rim.
-  - Tilt is `sqrt(x² + y²) / 4096`, clamped to 1.0 (the raw value reaches about 1.3 on the diagonals). The stick is on the rim from 0.75 and leaves it below 0.70.
+  - Tilt is `sqrt(x² + y²) / 4096`, clamped to 1.0 (the raw value reaches about 1.3 on the diagonals). The stick is on the rim from 0.96 (about 80% of the mechanical travel) and leaves it below 0.91.
   - Angle 0° is left, 90° up, 180° right. 0° is the strongest low-pass, 90° is bypass, 180° is the strongest high-pass. Up to 10° below the horizontal still counts as 0° or 180°. The rest of the lower half is bypass.
   - The angle is mapped onto the former X range (-4096..4096), so the filter curve and the change threshold (200, about 4.4°) are the same as before. About 4.4° on each side of straight up is bypass.
   - A click (Z) is detected but does nothing. Freezer will get its control elsewhere.
