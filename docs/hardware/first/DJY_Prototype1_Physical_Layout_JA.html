@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DJY 一号機 — 物理配置図</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 28px; background: #f3f5f8; color: #172033;
+         font: 16px/1.6 system-ui, -apple-system, "Hiragino Kaku Gothic ProN",
+               "Yu Gothic", Meiryo, sans-serif; }
+  main { max-width: 900px; margin: auto; background: white; border: 1px solid #d9dee8;
+         border-radius: 18px; padding: 28px; box-shadow: 0 8px 28px #17203312; }
+  h1 { margin: 0 0 4px; font-size: 25px; }
+  .subtitle { margin: 0 0 22px; color: #5d687b; }
+  svg { display: block; width: min(100%, 620px); height: auto; margin: 0 auto; }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 12px; margin-top: 20px; }
+  .note { background: #f6f8fb; border: 1px solid #e2e7ef; border-radius: 12px; padding: 14px; }
+  .note strong { display:block; margin-bottom: 5px; }
+  .gpio { margin-top: 12px; }
+  .gpio table { width: 100%; border-collapse: collapse; margin: 6px 0 8px; font-size: 14px; }
+  .gpio th, .gpio td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e2e7ef; }
+  .small { color:#5d687b; font-size:14px; }
+  @media print { body { background:white; padding:0 } main { border:0; box-shadow:none } }
+</style>
+</head>
+<body>
+<main>
+  <h1>DJY 一号機 — 物理配置図</h1>
+  <p class="subtitle">正面図・縦長の手持ちコントローラー・模式図（縮尺なし）</p>
+
+  <svg viewBox="0 0 620 900" role="img" aria-labelledby="svgtitle svgdesc">
+    <title id="svgtitle">DJY 一号機の操作部とケーブルの配置</title>
+    <desc id="svgdesc">縦長の長方形の本体。上端からUSBケーブルが出ている。本体上部中央にジョイスティック、その下に6個のボタンが2列3段で配置されている。各ボタンには番号とGPIO番号が書かれている。下端からイヤフォンケーブルが出ている。</desc>
+    <defs>
+      <filter id="shadow" x="-30%" y="-20%" width="160%" height="150%">
+        <feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#15213a" flood-opacity=".13"/>
+      </filter>
+    </defs>
+
+    <!-- 上側のUSBケーブル -->
+    <path d="M310 18 V105" fill="none" stroke="#667085" stroke-width="18" stroke-linecap="round"/>
+    <rect x="278" y="5" width="64" height="32" rx="8" fill="#667085"/>
+    <text x="365" y="52" font-size="20" font-weight="650" fill="#344054">USBケーブル</text>
+    <text x="365" y="78" font-size="15" fill="#667085">スマートフォンへ接続</text>
+
+    <!-- 本体外形 -->
+    <rect x="165" y="105" width="290" height="650" rx="28" fill="#fbfcfe"
+          stroke="#2864e8" stroke-width="9" filter="url(#shadow)"/>
+
+    <!-- ジョイスティック -->
+    <circle cx="310" cy="220" r="57" fill="#eef2f7" stroke="#667085" stroke-width="12"/>
+    <circle cx="310" cy="220" r="14" fill="#667085"/>
+    <text x="310" y="310" text-anchor="middle" font-size="19" font-weight="700" fill="#344054">ジョイスティック</text>
+
+    <!-- ボタン -->
+    <g font-family="system-ui, sans-serif" text-anchor="middle" font-weight="700" font-size="30" fill="#243047">
+      <g><rect x="210" y="355" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="255" y="397">1</text><text x="255" y="423" font-size="17" fill="#2864e8">GP13</text></g>
+      <g><rect x="320" y="355" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="365" y="397">2</text><text x="365" y="423" font-size="17" fill="#2864e8">GP12</text></g>
+      <g><rect x="210" y="465" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="255" y="507">3</text><text x="255" y="533" font-size="17" fill="#2864e8">GP15</text></g>
+      <g><rect x="320" y="465" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="365" y="507">4</text><text x="365" y="533" font-size="17" fill="#2864e8">GP14</text></g>
+      <g><rect x="210" y="575" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="255" y="617">5</text><text x="255" y="643" font-size="17" fill="#2864e8">GP7</text></g>
+      <g><rect x="320" y="575" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="365" y="617">6</text><text x="365" y="643" font-size="17" fill="#2864e8">GP6</text></g>
+    </g>
+
+    <!-- 下側のイヤフォンケーブル -->
+    <path d="M310 755 V850" fill="none" stroke="#667085" stroke-width="18" stroke-linecap="round"/>
+    <text x="365" y="812" font-size="20" font-weight="650" fill="#344054">イヤフォンケーブル</text>
+    <text x="365" y="838" font-size="15" fill="#667085">ユーザーの耳へ</text>
+
+    <!-- 向き -->
+    <text x="310" y="885" text-anchor="middle" font-size="14" fill="#667085">上側：スマートフォン側　・　下側：イヤフォン側</text>
+  </svg>
+
+  <section class="notes" aria-label="配置仕様">
+    <div class="note">
+      <strong>操作部</strong>
+      <span class="small">上部中央にジョイスティックを1つ配置。その下に6個のボタンを2列×3段で配置。</span>
+    </div>
+    <div class="note">
+      <strong>ボタンの位置</strong>
+      <span class="small">上段：1（左）、2（右）。中段：3（左）、4（右）。下段：5（左）、6（右）。</span>
+    </div>
+    <div class="note">
+      <strong>ケーブルの向き</strong>
+      <span class="small">本体上端からスマートフォンに接続するUSBケーブルが出る。本体下端からユーザーの耳に装着するイヤフォンのケーブルが出る。</span>
+    </div>
+  </section>
+  <section class="note gpio" aria-label="ボタンのGPIO割り当て">
+    <strong>ボタンのGPIO割り当て</strong>
+    <table>
+      <thead><tr><th>ボタン</th><th>GPIO</th><th>押したときの動作</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>GP13</td><td>ホストの再生／一時停止</td></tr>
+        <tr><td>2</td><td>GP12</td><td>ホストの次の曲へ移動</td></tr>
+        <tr><td>3</td><td>GP15</td><td>音量を上げる</td></tr>
+        <tr><td>4</td><td>GP14</td><td>音量を下げる</td></tr>
+        <tr><td>5</td><td>GP7</td><td>MIDIノートオンとシンセの発音</td></tr>
+        <tr><td>6</td><td>GP6</td><td>MIDIノートオン</td></tr>
+      </tbody>
+    </table>
+    <span class="small">GPIO番号は、実機でボタンを押したときの動作とファームウェア（pico_src/usb_dac_2）のソースコードから特定した。配線は直接確認していない。</span>
+  </section>
+  <p class="small">ユーザーが描いた配置図をもとに作成。図は相対的な位置関係と向きを示すものであり、寸法・間隔・部品サイズは指定されていない。</p>
+</main>
+</body>
+</html>
