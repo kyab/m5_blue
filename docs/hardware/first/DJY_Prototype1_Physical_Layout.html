@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DJY Prototype 1 — Physical Layout</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 28px; background: #f3f5f8; color: #172033;
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 900px; margin: auto; background: white; border: 1px solid #d9dee8;
+         border-radius: 18px; padding: 28px; box-shadow: 0 8px 28px #17203312; }
+  h1 { margin: 0 0 4px; font-size: 25px; }
+  .subtitle { margin: 0 0 22px; color: #5d687b; }
+  svg { display: block; width: min(100%, 620px); height: auto; margin: 0 auto; }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 12px; margin-top: 20px; }
+  .note { background: #f6f8fb; border: 1px solid #e2e7ef; border-radius: 12px; padding: 14px; }
+  .note strong { display:block; margin-bottom: 5px; }
+  .gpio { margin-top: 12px; }
+  .gpio table { width: 100%; border-collapse: collapse; margin: 6px 0 8px; font-size: 14px; }
+  .gpio th, .gpio td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e2e7ef; }
+  .small { color:#5d687b; font-size:14px; }
+  @media print { body { background:white; padding:0 } main { border:0; box-shadow:none } }
+</style>
+</head>
+<body>
+<main>
+  <h1>DJY Prototype 1 — Physical Layout</h1>
+  <p class="subtitle">Front view · Vertical handheld controller · Schematic, not to scale</p>
+
+  <svg viewBox="0 0 620 900" role="img" aria-labelledby="svgtitle svgdesc">
+    <title id="svgtitle">DJY Prototype 1 control and cable layout</title>
+    <desc id="svgdesc">A tall rectangular device. A USB cable exits the top. A joystick is centered near the top inside the enclosure. Six buttons are arranged in two columns and three rows below it. Each button is labeled with its number and GPIO number. An earphone cable exits the bottom.</desc>
+    <defs>
+      <filter id="shadow" x="-30%" y="-20%" width="160%" height="150%">
+        <feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#15213a" flood-opacity=".13"/>
+      </filter>
+    </defs>
+
+    <!-- Top USB cable -->
+    <path d="M310 18 V105" fill="none" stroke="#667085" stroke-width="18" stroke-linecap="round"/>
+    <rect x="278" y="5" width="64" height="32" rx="8" fill="#667085"/>
+    <text x="365" y="52" font-size="20" font-weight="650" fill="#344054">USB cable</text>
+    <text x="365" y="78" font-size="15" fill="#667085">To smartphone</text>
+
+    <!-- Enclosure -->
+    <rect x="165" y="105" width="290" height="650" rx="28" fill="#fbfcfe"
+          stroke="#2864e8" stroke-width="9" filter="url(#shadow)"/>
+
+    <!-- Joystick -->
+    <circle cx="310" cy="220" r="57" fill="#eef2f7" stroke="#667085" stroke-width="12"/>
+    <circle cx="310" cy="220" r="14" fill="#667085"/>
+    <text x="310" y="310" text-anchor="middle" font-size="19" font-weight="700" fill="#344054">JOYSTICK</text>
+
+    <!-- Buttons -->
+    <g font-family="system-ui, sans-serif" text-anchor="middle" font-weight="700" font-size="30" fill="#243047">
+      <g><rect x="210" y="355" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="255" y="397">1</text><text x="255" y="423" font-size="17" fill="#2864e8">GP13</text></g>
+      <g><rect x="320" y="355" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="365" y="397">2</text><text x="365" y="423" font-size="17" fill="#2864e8">GP12</text></g>
+      <g><rect x="210" y="465" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="255" y="507">3</text><text x="255" y="533" font-size="17" fill="#2864e8">GP15</text></g>
+      <g><rect x="320" y="465" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="365" y="507">4</text><text x="365" y="533" font-size="17" fill="#2864e8">GP14</text></g>
+      <g><rect x="210" y="575" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="255" y="617">5</text><text x="255" y="643" font-size="17" fill="#2864e8">GP7</text></g>
+      <g><rect x="320" y="575" width="90" height="82" rx="17" fill="#e9eef6" stroke="#667085" stroke-width="5"/><text x="365" y="617">6</text><text x="365" y="643" font-size="17" fill="#2864e8">GP6</text></g>
+    </g>
+
+    <!-- Bottom earphone cable -->
+    <path d="M310 755 V850" fill="none" stroke="#667085" stroke-width="18" stroke-linecap="round"/>
+    <text x="365" y="812" font-size="20" font-weight="650" fill="#344054">Earphone cable</text>
+    <text x="365" y="838" font-size="15" fill="#667085">To user's ear</text>
+
+    <!-- Orientation -->
+    <text x="310" y="885" text-anchor="middle" font-size="14" fill="#667085">TOP = smartphone side  ·  BOTTOM = earphone side</text>
+  </svg>
+
+  <section class="notes" aria-label="Layout specification">
+    <div class="note">
+      <strong>Controls</strong>
+      <span class="small">One joystick centered above six buttons. Buttons are arranged as a 2-column × 3-row grid.</span>
+    </div>
+    <div class="note">
+      <strong>Button positions</strong>
+      <span class="small">Top row: 1 (left), 2 (right). Middle row: 3 (left), 4 (right). Bottom row: 5 (left), 6 (right).</span>
+    </div>
+    <div class="note">
+      <strong>Cable orientation</strong>
+      <span class="small">A USB cable exits the top and connects to the smartphone. An earphone cable exits the bottom and is worn at the user's ear.</span>
+    </div>
+  </section>
+  <section class="note gpio" aria-label="Button GPIO assignments">
+    <strong>Button GPIO assignments</strong>
+    <table>
+      <thead><tr><th>Button</th><th>GPIO</th><th>Action when pressed</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>GP13</td><td>Host play/pause</td></tr>
+        <tr><td>2</td><td>GP12</td><td>Host next track</td></tr>
+        <tr><td>3</td><td>GP15</td><td>Volume up</td></tr>
+        <tr><td>4</td><td>GP14</td><td>Volume down</td></tr>
+        <tr><td>5</td><td>GP7</td><td>MIDI note on and synth</td></tr>
+        <tr><td>6</td><td>GP6</td><td>MIDI note on</td></tr>
+      </tbody>
+    </table>
+    <span class="small">GPIO numbers were identified from the behavior observed when pressing each button on the device and from the firmware source code (pico_src/usb_dac_2). The wiring itself has not been checked directly.</span>
+  </section>
+  <p class="small">Interpretation of the user's hand-drawn reference. The drawing communicates relative placement and orientation only; dimensions, spacing, and component sizes are not specified.</p>
+</main>
+</body>
+</html>
