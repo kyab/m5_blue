@@ -26,6 +26,11 @@ void print_status() {
     last_loops = engine.loops;
 }
 
+void print_volume() {
+    const UsbAudioVolume volume = usb_audio_volume();
+    printf("volume raw=%d db=%.2f mute=%d gain=%.4f\n", volume.raw, volume.raw / 256.0f, volume.mute, volume.gain);
+}
+
 void print_joystick() {
     const AudioEngineJoystickState js = audio_engine_joystick_state();
     if (!js.connected) return;
@@ -65,7 +70,10 @@ int main() {
         }
         if (now_ms - last_status_ms >= kStatusIntervalMs) {
             last_status_ms = now_ms;
-            if (tud_cdc_connected()) print_status();
+            if (tud_cdc_connected()) {
+                print_status();
+                print_volume();
+            }
         }
         if (now_ms - last_joystick_print_ms >= kJoystickPrintMs) {
             last_joystick_print_ms = now_ms;
