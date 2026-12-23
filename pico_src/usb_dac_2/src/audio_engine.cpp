@@ -59,7 +59,6 @@ DJFilter g_dj_filter;
 std::atomic<float> g_dj_filter_target_value{0.0f};
 // X in the upper half, Y in the lower half, so that core0 never reads a mixed pair.
 std::atomic<uint32_t> g_joystick_xy{0};
-std::atomic<uint32_t> g_joystick_raw_xy{0};
 std::atomic<bool> g_joystick_filter_zone{false};
 
 uint32_t g_core1_stack[1024];
@@ -303,14 +302,7 @@ void audio_engine_poll_joystick(uint32_t now_ms) {
     }
 
     // A failed read leaves s_x / s_y at their previous values.
-    // The raw read is for logging only, so skip it after a failure instead of adding another I2C timeout.
-    if (g_joystick2.readAxesOffset(&s_x, &s_y)) {
-        uint16_t raw_x = 0;
-        uint16_t raw_y = 0;
-        if (g_joystick2.readAxesAdc16(&raw_x, &raw_y)) {
-            g_joystick_raw_xy.store((static_cast<uint32_t>(raw_x) << 16) | raw_y, std::memory_order_relaxed);
-        }
-    }
+    g_joystick2.readAxesOffset(&s_x, &s_y);
     g_joystick_xy.store((static_cast<uint32_t>(static_cast<uint16_t>(s_x)) << 16) | static_cast<uint16_t>(s_y), std::memory_order_relaxed);
 
     const float tilt = joystick2_tilt(s_x, s_y);
@@ -332,10 +324,7 @@ AudioEngineJoystickState audio_engine_joystick_state() {
     const uint32_t xy = g_joystick_xy.load(std::memory_order_relaxed);
     const int16_t x = static_cast<int16_t>(xy >> 16);
     const int16_t y = static_cast<int16_t>(xy & 0xFFFF);
-    const uint32_t raw_xy = g_joystick_raw_xy.load(std::memory_order_relaxed);
-    const uint16_t raw_x = static_cast<uint16_t>(raw_xy >> 16);
-    const uint16_t raw_y = static_cast<uint16_t>(raw_xy & 0xFFFF);
-    return AudioEngineJoystickState{g_joystick2.ok(), x, y, raw_x, raw_y, joystick2_angle_deg(x, y), joystick2_tilt(x, y),
+    return AudioEngineJoystickState{g_joystick2.ok(), x, y, joystick2_angle_deg(x, y), joystick2_tilt(x, y),
                                     g_joystick_filter_zone.load(std::memory_order_relaxed),
                                     g_dj_filter_target_value.load(std::memory_order_relaxed)};
 }

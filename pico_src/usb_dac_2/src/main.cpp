@@ -34,7 +34,7 @@ void print_volume() {
 void print_joystick() {
     const AudioEngineJoystickState js = audio_engine_joystick_state();
     if (!js.connected) return;
-    printf("js2 x=%d y=%d raw_x=%u raw_y=%u angle=%.1f tilt=%.2f", js.x, js.y, js.raw_x, js.raw_y, js.angle_deg, js.tilt);
+    printf("js2 x=%d y=%d angle=%.1f tilt=%.2f", js.x, js.y, js.angle_deg, js.tilt);
     if (js.in_filter_zone) printf(" filter=%.2f", js.filter);
     printf("\n");
 }

@@ -14,8 +14,6 @@ struct AudioEngineJoystickState {
     bool connected;
     int16_t x;           // + = right
     int16_t y;           // + = up
-    uint16_t raw_x;      // uncalibrated ADC value of the x axis
-    uint16_t raw_y;      // uncalibrated ADC value of the y axis
     float angle_deg;     // 0 = left, 90 = up, 180 = right, 270 = down
     float tilt;          // 0..1, 1.0 = full scale of one axis
     bool in_filter_zone; // on the upper half of the rim; filter can still be 0 near straight up
