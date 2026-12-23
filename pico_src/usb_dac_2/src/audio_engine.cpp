@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <cstdlib>
 
 #include "DJFilter.hpp"
 #include "Freezer.hpp"
@@ -24,8 +23,6 @@ constexpr float kUsbFadeStep = 1.0f / static_cast<float>(kAudioFramesPerBuffer);
 constexpr float kMasterGainSmoothing = 0.002f;
 
 constexpr int16_t kJoystick2AxisOffsetFullScale = 4096;
-// The rim angle is converted to an X-axis equivalent; the threshold applies to that value.
-constexpr int16_t kJoystick2XChangeThreshold = 46;
 // Full mechanical travel is about 1.2 in unclamped tilt, so 0.96 is about 80% of it. Straight left / up / right
 // reads at most 4095 / 4096, so the enter value must stay below that. The gap to exit prevents chatter.
 constexpr float kRimEnterTilt = 0.96f;
@@ -33,8 +30,9 @@ constexpr float kRimExitTilt = 0.91f;
 // Slack below the horizontal so that jitter around full left / full right keeps the filter on.
 constexpr float kRimLowerSlackDeg = 10.0f;
 constexpr float kDjFilterBypassDeadzone = 0.03f;
-constexpr int16_t kJoystick2XDeadbandPos = 30;
-constexpr int16_t kJoystick2XDeadbandNeg = -30;
+constexpr float kJS2AngleUpDeg = 90.0f;
+constexpr float kJS2AngleUpDeadbandDeg = 1.02f;
+constexpr float kJS2AngleChangeThresholdDeg = 1.01f;
 constexpr float kJoystick2FilterVHPFMin = 0.55f;
 constexpr float kJoystick2FilterVHPFMax = 0.99f;
 constexpr float kJoystick2FilterVLPFMin = -0.10f;
@@ -62,30 +60,15 @@ std::atomic<bool> g_joystick_filter_zone{false};
 
 uint32_t g_core1_stack[1024];
 
-float map_joystick2_linear(int16_t y, int16_t y_start, int16_t y_end, float v_start, float v_end) {
-    const int32_t span = static_cast<int32_t>(y_end) - static_cast<int32_t>(y_start);
-    if (span == 0) {
-        return v_end;
-    }
-    float t = static_cast<float>(static_cast<int32_t>(y) - static_cast<int32_t>(y_start)) / static_cast<float>(span);
-    if (t < 0.0f) {
-        t = 0.0f;
-    } else if (t > 1.0f) {
-        t = 1.0f;
-    }
-    return v_start + t * (v_end - v_start);
-}
+float map_js2_angle_to_filter_v(float js2_angle_deg) {
+    const float from_up_deg = fabsf(js2_angle_deg - kJS2AngleUpDeg);
+    if (from_up_deg <= kJS2AngleUpDeadbandDeg) return 0.0f;
 
-float map_joystick2_x_offset_to_filter_v(int16_t x_offset) {
-    if (x_offset > kJoystick2XDeadbandPos) {
-        const int16_t x_start = static_cast<int16_t>(kJoystick2XDeadbandPos + 1);
-        return map_joystick2_linear(x_offset, x_start, kJoystick2AxisOffsetFullScale, kJoystick2FilterVHPFMin, kJoystick2FilterVHPFMax);
+    const float t = std::min((from_up_deg - kJS2AngleUpDeadbandDeg) / (90.0f - kJS2AngleUpDeadbandDeg), 1.0f);
+    if (js2_angle_deg > kJS2AngleUpDeg) {
+        return kJoystick2FilterVHPFMin + t * (kJoystick2FilterVHPFMax - kJoystick2FilterVHPFMin);
     }
-    if (x_offset < kJoystick2XDeadbandNeg) {
-        const int16_t x_start = static_cast<int16_t>(kJoystick2XDeadbandNeg - 1);
-        return map_joystick2_linear(x_offset, x_start, static_cast<int16_t>(-kJoystick2AxisOffsetFullScale), kJoystick2FilterVLPFMin, kJoystick2FilterVLPFMax);
-    }
-    return 0.0f;
+    return kJoystick2FilterVLPFMin + t * (kJoystick2FilterVLPFMax - kJoystick2FilterVLPFMin);
 }
 
 float apply_dj_filter_target_value(float v) {
@@ -110,19 +93,18 @@ float joystick2_tilt(int16_t x, int16_t y) {
     return std::min(tilt, 1.0f);
 }
 
-// Maps the upper half of the rim (0..180 deg) onto the X range of the filter. Returns false in the lower half.
-bool map_rim_angle_to_x_offset(float angle_deg, int16_t* x_offset) {
-    if (angle_deg > 180.0f) {
-        if (angle_deg >= 360.0f - kRimLowerSlackDeg) {
-            angle_deg = 0.0f;
-        } else if (angle_deg <= 180.0f + kRimLowerSlackDeg) {
-            angle_deg = 180.0f;
-        } else {
-            return false;
-        }
+// Snaps angles within the slack below the horizontal to 0 / 180. Returns false in the rest of the lower half.
+bool clamp_js2_angle_to_upper_half(float* js2_angle_deg) {
+    if (*js2_angle_deg <= 180.0f) return true;
+    if (*js2_angle_deg >= 360.0f - kRimLowerSlackDeg) {
+        *js2_angle_deg = 0.0f;
+        return true;
     }
-    *x_offset = static_cast<int16_t>(lroundf((angle_deg / 90.0f - 1.0f) * static_cast<float>(kJoystick2AxisOffsetFullScale)));
-    return true;
+    if (*js2_angle_deg <= 180.0f + kRimLowerSlackDeg) {
+        *js2_angle_deg = 180.0f;
+        return true;
+    }
+    return false;
 }
 
 audio_buffer_pool_t* setup_i2s() {
@@ -289,7 +271,7 @@ void audio_engine_poll_joystick(uint32_t now_ms) {
     static int16_t s_x = 0;
     static int16_t s_y = 0;
     static bool s_on_rim = false;
-    static int16_t s_filter_x = 0;
+    static float s_js2_angle_deg = kJS2AngleUpDeg;
 
     uint8_t button_raw = 1;
     if (g_joystick2.readButton(&button_raw)) {
@@ -307,16 +289,16 @@ void audio_engine_poll_joystick(uint32_t now_ms) {
     const float tilt = joystick2_tilt(s_x, s_y);
     s_on_rim = s_on_rim ? (tilt >= kRimExitTilt) : (tilt >= kRimEnterTilt);
 
-    int16_t x_offset = 0;
-    const bool in_filter_zone = s_on_rim && map_rim_angle_to_x_offset(joystick2_angle_deg(s_x, s_y), &x_offset);
+    float js2_angle_deg = joystick2_angle_deg(s_x, s_y);
+    const bool in_filter_zone = s_on_rim && clamp_js2_angle_to_upper_half(&js2_angle_deg);
     g_joystick_filter_zone.store(in_filter_zone, std::memory_order_relaxed);
-    if (x_offset <= kJoystick2XChangeThreshold && x_offset >= -kJoystick2XChangeThreshold) {
-        s_filter_x = 0;
-    } else if (std::abs(x_offset - s_filter_x) >= kJoystick2XChangeThreshold) {
-        s_filter_x = x_offset;
+    if (!in_filter_zone || fabsf(js2_angle_deg - kJS2AngleUpDeg) <= kJS2AngleUpDeadbandDeg) {
+        s_js2_angle_deg = kJS2AngleUpDeg;
+    } else if (fabsf(js2_angle_deg - s_js2_angle_deg) >= kJS2AngleChangeThresholdDeg) {
+        s_js2_angle_deg = js2_angle_deg;
     }
 
-    apply_dj_filter_target_value(map_joystick2_x_offset_to_filter_v(s_filter_x));
+    apply_dj_filter_target_value(map_js2_angle_to_filter_v(s_js2_angle_deg));
 }
 
 AudioEngineJoystickState audio_engine_joystick_state() {
