@@ -124,6 +124,10 @@ UsbAudioStats usb_audio_take_stats() {
     return s;
 }
 
+UsbAudioVolume usb_audio_volume() {
+    return {g_volume, g_mute != 0, g_master_gain.load(std::memory_order_relaxed)};
+}
+
 uint32_t usb_audio_pull(StereoFrame* dst, uint32_t frames) {
     return g_ring.read(dst, frames);
 }
