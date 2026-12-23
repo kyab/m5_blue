@@ -15,6 +15,7 @@ class Joystick2 {
     static constexpr uint kSdaPin = 4;
     static constexpr uint kSclPin = 5;
     static constexpr uint8_t kAddr = 0x63;
+    static constexpr uint8_t kAdc16Reg = 0x00;
     static constexpr uint8_t kButtonReg = 0x20;
     static constexpr uint8_t kOffsetAdc12Reg = 0x50;
     static constexpr uint8_t kFirmwareVersionReg = 0xFE;
@@ -89,6 +90,15 @@ class Joystick2 {
             }
         }
         return false;
+    }
+
+    // Uncalibrated 16-bit ADC values. Axes are swapped as in readAxesOffset(), so x_out pairs with its x.
+    bool readAxesAdc16(uint16_t* x_out, uint16_t* y_out) {
+        uint8_t data[4] = {0, 0, 0, 0};
+        if (!readBytes(kAdc16Reg, data, sizeof(data))) return false;
+        *x_out = (uint16_t)(data[2] | ((uint16_t)data[3] << 8));
+        *y_out = (uint16_t)(data[0] | ((uint16_t)data[1] << 8));
+        return true;
     }
 
   private:
