@@ -24,9 +24,8 @@ constexpr float kUsbFadeStep = 1.0f / static_cast<float>(kAudioFramesPerBuffer);
 constexpr float kMasterGainSmoothing = 0.002f;
 
 constexpr int16_t kJoystick2AxisOffsetFullScale = 4096;
-// The rim angle is converted to an X-axis equivalent (4096 = 90 deg); both values below apply to that.
-constexpr int16_t kJoystick2XChangeThreshold = 46;  // about 1 deg
-constexpr int16_t kJoystick2XBypassHalfWidth = 200; // about 4.4 deg
+// The rim angle is converted to an X-axis equivalent; the threshold applies to that value.
+constexpr int16_t kJoystick2XChangeThreshold = 46;
 // Full mechanical travel is about 1.2 in unclamped tilt, so 0.96 is about 80% of it. Straight left / up / right
 // reads at most 4095 / 4096, so the enter value must stay below that. The gap to exit prevents chatter.
 constexpr float kRimEnterTilt = 0.96f;
@@ -311,7 +310,7 @@ void audio_engine_poll_joystick(uint32_t now_ms) {
     int16_t x_offset = 0;
     const bool in_filter_zone = s_on_rim && map_rim_angle_to_x_offset(joystick2_angle_deg(s_x, s_y), &x_offset);
     g_joystick_filter_zone.store(in_filter_zone, std::memory_order_relaxed);
-    if (x_offset <= kJoystick2XBypassHalfWidth && x_offset >= -kJoystick2XBypassHalfWidth) {
+    if (x_offset <= kJoystick2XChangeThreshold && x_offset >= -kJoystick2XChangeThreshold) {
         s_filter_x = 0;
     } else if (std::abs(x_offset - s_filter_x) >= kJoystick2XChangeThreshold) {
         s_filter_x = x_offset;
