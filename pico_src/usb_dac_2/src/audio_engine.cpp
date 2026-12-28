@@ -150,42 +150,9 @@ void update_synth_trigger() {
     }
 }
 
-void apply_usb_effects(StereoFrame* usb, float* usb_lr, uint32_t frames) {
-    static float s_applied_dj_filter_value = 0.0f;
-    static float s_dj_left[kAudioFramesPerBuffer];
-    static float s_dj_right[kAudioFramesPerBuffer];
-
-    // Freezer expects interleaved int16 PCM.
-    g_freezer.process(reinterpret_cast<int16_t*>(usb), frames);
-
-    for (uint32_t i = 0; i < frames; ++i) {
-        usb_lr[i * 2] = static_cast<float>(usb[i].l) * (1.0f / 32768.0f);
-        usb_lr[i * 2 + 1] = static_cast<float>(usb[i].r) * (1.0f / 32768.0f);
-    }
-
-    const float target_v = g_dj_filter_target_value.load(std::memory_order_relaxed);
-    if (target_v != s_applied_dj_filter_value) {
-        g_dj_filter.setFilterValue(target_v);
-        s_applied_dj_filter_value = target_v;
-    }
-
-    for (uint32_t i = 0; i < frames; ++i) {
-        s_dj_left[i] = usb_lr[i * 2];
-        s_dj_right[i] = usb_lr[i * 2 + 1];
-    }
-    g_dj_filter.process(s_dj_left, s_dj_right, frames);
-    for (uint32_t i = 0; i < frames; ++i) {
-        usb_lr[i * 2] = s_dj_left[i];
-        usb_lr[i * 2 + 1] = s_dj_right[i];
-    }
-}
-
-void mix_to_i2s(const float* synth, const float* usb_lr, uint32_t frames, StereoFrame* out) {
+void mix_usb_and_synth(const StereoFrame* usb, const float* synth, uint32_t frames, float* left, float* right) {
     static float usb_gain = 0.0f;
-    static float master_gain = usb_audio_master_gain();
-
     const float usb_target = usb_audio_active() ? 1.0f : 0.0f;
-    const float master_target = usb_audio_master_gain();
 
     for (uint32_t i = 0; i < frames; ++i) {
         if (usb_gain < usb_target) {
@@ -193,12 +160,30 @@ void mix_to_i2s(const float* synth, const float* usb_lr, uint32_t frames, Stereo
         } else if (usb_gain > usb_target) {
             usb_gain = std::max(usb_target, usb_gain - kUsbFadeStep);
         }
-        master_gain += (master_target - master_gain) * kMasterGainSmoothing;
+        const float usb_scale = usb_gain * (1.0f / 32768.0f);
+        left[i] = synth[i * 2] + static_cast<float>(usb[i].l) * usb_scale;
+        right[i] = synth[i * 2 + 1] + static_cast<float>(usb[i].r) * usb_scale;
+    }
+}
 
-        const float l = (synth[i * 2] + usb_lr[i * 2] * usb_gain) * master_gain;
-        const float r = (synth[i * 2 + 1] + usb_lr[i * 2 + 1] * usb_gain) * master_gain;
-        out[i].l = static_cast<int16_t>(std::clamp(l, -1.0f, 1.0f) * 32767.0f);
-        out[i].r = static_cast<int16_t>(std::clamp(r, -1.0f, 1.0f) * 32767.0f);
+void apply_dj_filter(float* left, float* right, uint32_t frames) {
+    static float s_applied_value = 0.0f;
+    const float target = g_dj_filter_target_value.load(std::memory_order_relaxed);
+    if (target != s_applied_value) {
+        g_dj_filter.setFilterValue(target);
+        s_applied_value = target;
+    }
+    g_dj_filter.process(left, right, frames);
+}
+
+void write_i2s(const float* left, const float* right, uint32_t frames, StereoFrame* out) {
+    static float master_gain = usb_audio_master_gain();
+    const float master_target = usb_audio_master_gain();
+
+    for (uint32_t i = 0; i < frames; ++i) {
+        master_gain += (master_target - master_gain) * kMasterGainSmoothing;
+        out[i].l = static_cast<int16_t>(std::clamp(left[i] * master_gain, -1.0f, 1.0f) * 32767.0f);
+        out[i].r = static_cast<int16_t>(std::clamp(right[i] * master_gain, -1.0f, 1.0f) * 32767.0f);
     }
 }
 
@@ -206,8 +191,9 @@ void core1_main() {
     audio_buffer_pool_t* pool = setup_i2s();
 
     float synth[kAudioFramesPerBuffer * 2];
-    float usb_lr[kAudioFramesPerBuffer * 2];
     StereoFrame usb[kAudioFramesPerBuffer];
+    float left[kAudioFramesPerBuffer];
+    float right[kAudioFramesPerBuffer];
 
     uint32_t last_joystick_ms = to_ms_since_boot(get_absolute_time());
     for (;;) {
@@ -230,8 +216,10 @@ void core1_main() {
             if (usb_audio_active()) g_usb_short_frames.fetch_add(frames - got, std::memory_order_relaxed);
         }
 
-        apply_usb_effects(usb, usb_lr, frames);
-        mix_to_i2s(synth, usb_lr, frames, reinterpret_cast<StereoFrame*>(buffer->buffer->bytes));
+        g_freezer.process(reinterpret_cast<int16_t*>(usb), frames);
+        mix_usb_and_synth(usb, synth, frames, left, right);
+        apply_dj_filter(left, right, frames);
+        write_i2s(left, right, frames, reinterpret_cast<StereoFrame*>(buffer->buffer->bytes));
 
         buffer->sample_count = frames;
         give_audio_buffer(pool, buffer);
@@ -277,7 +265,7 @@ void audio_engine_poll_joystick(uint32_t now_ms) {
     if (g_joystick2.readButton(&button_raw)) {
         const bool pressed = (button_raw == 0);
         if (pressed && !s_pressed) {
-            // Click detected. Intentionally no action: Freezer will get its control elsewhere.
+            // Click detected. Intentionally no action: Freezer is triggered by its own button.
         }
         s_pressed = pressed;
     }
@@ -312,6 +300,10 @@ AudioEngineJoystickState audio_engine_joystick_state() {
 
 void audio_engine_set_synth_gate(bool pressed) {
     g_synth_gate.store(pressed, std::memory_order_relaxed);
+}
+
+void audio_engine_set_freezer_active(bool active) {
+    g_freezer.setActive(active);
 }
 
 AudioEngineStats audio_engine_stats() {
