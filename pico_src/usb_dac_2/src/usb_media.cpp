@@ -5,8 +5,8 @@
 
 namespace {
 
-constexpr uint kRedGpio = 12;
-constexpr uint kBlueGpio = 13;
+constexpr uint kPlayPauseGpio = 7;
+constexpr uint kNextTrackGpio = 12;
 constexpr uint kVolumeDownGpio = 14;
 constexpr uint kVolumeUpGpio = 15;
 
@@ -24,18 +24,18 @@ void init_input(uint gpio) {
 }
 
 uint8_t read_buttons() {
-    const bool red = (gpio_get(kRedGpio) == 0);
-    const bool blue = (gpio_get(kBlueGpio) == 0);
+    const bool play_pause = (gpio_get(kPlayPauseGpio) == 0);
+    const bool next_track = (gpio_get(kNextTrackGpio) == 0);
     const bool volume_down = (gpio_get(kVolumeDownGpio) == 0);
     const bool volume_up = (gpio_get(kVolumeUpGpio) == 0);
-    return static_cast<uint8_t>((blue ? kPlayPauseBit : 0) | (red ? kNextTrackBit : 0) | (volume_up ? kVolumeUpBit : 0) | (volume_down ? kVolumeDownBit : 0));
+    return static_cast<uint8_t>((play_pause ? kPlayPauseBit : 0) | (next_track ? kNextTrackBit : 0) | (volume_up ? kVolumeUpBit : 0) | (volume_down ? kVolumeDownBit : 0));
 }
 
 }  // namespace
 
 void usb_media_init(void) {
-    init_input(kRedGpio);
-    init_input(kBlueGpio);
+    init_input(kPlayPauseGpio);
+    init_input(kNextTrackGpio);
     init_input(kVolumeDownGpio);
     init_input(kVolumeUpGpio);
 

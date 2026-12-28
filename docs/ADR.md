@@ -9,7 +9,8 @@ Orientation:
 
 Effect:
  - DJ filter only on the upper half of the rim: left = low pass, up = off, right = high pass.
- - Click is detected but unused. Freezer control will be implemented elsewhere.
+ - Joystick2 click is detected but unused.
+ - Order is always USB audio -> Freezer -> mix with Synth -> DJ filter -> host volume. Freezer affects only the USB audio; the DJ filter affects the USB audio and Synth.
 
 The sections below apply to the other firmware (M5Stack Core2 and pico_src/first).
 

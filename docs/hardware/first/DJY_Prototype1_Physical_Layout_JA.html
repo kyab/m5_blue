@@ -91,12 +91,12 @@
     <table>
       <thead><tr><th>ボタン</th><th>GPIO</th><th>押したときの動作</th></tr></thead>
       <tbody>
-        <tr><td>1</td><td>GP13</td><td>ホストの再生／一時停止</td></tr>
+        <tr><td>1</td><td>GP13</td><td>Freezer（押している間だけ有効）</td></tr>
         <tr><td>2</td><td>GP12</td><td>ホストの次の曲へ移動</td></tr>
-        <tr><td>3</td><td>GP15</td><td>音量を上げる</td></tr>
-        <tr><td>4</td><td>GP14</td><td>音量を下げる</td></tr>
-        <tr><td>5</td><td>GP7</td><td>MIDIノートオンとシンセの発音</td></tr>
-        <tr><td>6</td><td>GP6</td><td>MIDIノートオン</td></tr>
+        <tr><td>3</td><td>GP15</td><td>ホストの音量を上げる</td></tr>
+        <tr><td>4</td><td>GP14</td><td>ホストの音量を下げる</td></tr>
+        <tr><td>5</td><td>GP7</td><td>ホストの再生／一時停止</td></tr>
+        <tr><td>6</td><td>GP6</td><td>MIDIノートオンとシンセの発音（押している間）</td></tr>
       </tbody>
     </table>
     <span class="small">GPIO番号は、実機でボタンを押したときの動作とファームウェア（pico_src/usb_dac_2）のソースコードから特定した。配線は直接確認していない。</span>

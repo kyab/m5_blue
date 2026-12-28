@@ -57,7 +57,7 @@ enum {
     STRID_HID,
 };
 
-// Bit 0 Play/Pause (GP13), bit 1 Scan Next Track (GP12),
+// Bit 0 Play/Pause (GP7), bit 1 Scan Next Track (GP12),
 // bit 2 Volume Increment (GP15), bit 3 Volume Decrement (GP14). The other bits are padding.
 static uint8_t const desc_hid_report[] = {
     HID_USAGE_PAGE(HID_USAGE_PAGE_CONSUMER),

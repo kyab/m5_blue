@@ -90,12 +90,12 @@
     <table>
       <thead><tr><th>Button</th><th>GPIO</th><th>Action when pressed</th></tr></thead>
       <tbody>
-        <tr><td>1</td><td>GP13</td><td>Host play/pause</td></tr>
+        <tr><td>1</td><td>GP13</td><td>Freezer (active only while held)</td></tr>
         <tr><td>2</td><td>GP12</td><td>Host next track</td></tr>
-        <tr><td>3</td><td>GP15</td><td>Volume up</td></tr>
-        <tr><td>4</td><td>GP14</td><td>Volume down</td></tr>
-        <tr><td>5</td><td>GP7</td><td>MIDI note on and synth</td></tr>
-        <tr><td>6</td><td>GP6</td><td>MIDI note on</td></tr>
+        <tr><td>3</td><td>GP15</td><td>Host volume up</td></tr>
+        <tr><td>4</td><td>GP14</td><td>Host volume down</td></tr>
+        <tr><td>5</td><td>GP7</td><td>Host play/pause</td></tr>
+        <tr><td>6</td><td>GP6</td><td>MIDI note on and synth, while held</td></tr>
       </tbody>
     </table>
     <span class="small">GPIO numbers were identified from the behavior observed when pressing each button on the device and from the firmware source code (pico_src/usb_dac_2). The wiring itself has not been checked directly.</span>

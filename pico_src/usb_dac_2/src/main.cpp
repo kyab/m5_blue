@@ -12,6 +12,17 @@ namespace {
 constexpr uint32_t kStatusIntervalMs = 1000;
 constexpr uint32_t kButtonPollMs = 2;
 constexpr uint32_t kJoystickPrintMs = 200;
+// Active low, external pull-up.
+constexpr uint kFreezerButtonGpio = 13;
+
+void init_freezer_button() {
+    gpio_init(kFreezerButtonGpio);
+    gpio_set_dir(kFreezerButtonGpio, GPIO_IN);
+}
+
+void poll_freezer_button() {
+    audio_engine_set_freezer_active(gpio_get(kFreezerButtonGpio) == 0);
+}
 
 void print_status() {
     static uint32_t last_loops = 0;
@@ -51,6 +62,7 @@ int main() {
     usb_audio_init();
     usb_midi_init();
     usb_media_init();
+    init_freezer_button();
     audio_engine_init();
     audio_engine_start();
 
@@ -67,6 +79,7 @@ int main() {
             last_button_ms = now_ms;
             usb_midi_poll_buttons();
             usb_media_poll_buttons();
+            poll_freezer_button();
         }
         if (now_ms - last_status_ms >= kStatusIntervalMs) {
             last_status_ms = now_ms;

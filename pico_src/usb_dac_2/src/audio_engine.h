@@ -29,6 +29,8 @@ void audio_engine_start();
 void audio_engine_poll_joystick(uint32_t now_ms);
 // Safe to call from core0.
 void audio_engine_set_synth_gate(bool pressed);
+// Safe to call from core0.
+void audio_engine_set_freezer_active(bool active);
 AudioEngineStats audio_engine_stats();
 // Safe to call from core0.
 AudioEngineJoystickState audio_engine_joystick_state();
